@@ -1,8 +1,9 @@
 [general]
 name=Climograph Layout
 description=Create editable monthly temperature and precipitation charts in QGIS Print Layout
-about=Search for a city or enter coordinates, retrieve TerraClimate or ERA5 monthly averages, and insert a chart built from native QGIS layout objects. Includes a manual monthly data table and adjustable colours.
-version=0.1.0
+about=Search for a city or enter coordinates, retrieve TerraClimate or ERA5 monthly data for a selected period, and insert a chart built from native QGIS layout objects. Includes a manual monthly data table and adjustable colours.
+version=0.1.1
+icon=icon.png
 qgisMinimumVersion=3.40
 qgisMaximumVersion=3.99
 author=Hemed Lungo
@@ -15,4 +16,5 @@ experimental=False
 deprecated=False
 server=False
 hasProcessingProvider=False
-changelog=0.1.0: Add editable Print Layout climographs, TerraClimate and ERA5 downloads, and manual monthly values.
+changelog=0.1.1: Select start and end years, including a single year, and open the plugin from its toolbar icon.
+    0.1.0: Add editable Print Layout climographs, TerraClimate and ERA5 downloads, and manual monthly values.

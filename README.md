@@ -8,10 +8,12 @@ Make a textbook-style climograph for a city or a set of coordinates. The filled 
 
 ## QGIS Print Layout plugin
 
-[Download qgis_climograph-0.1.0.zip](https://github.com/Heed725/Climographs---Repo/raw/main/downloads/qgis_climograph-0.1.0.zip). In QGIS go to **Plugins → Manage and Install Plugins → Install from ZIP**, choose that file, and enable **Climograph Layout**. The plugin uses the Python already included with QGIS and does not require pip packages. Tested with QGIS 3.40.6.
+![Climograph Layout icon](qgis_climograph/icon.png)
 
-1. Open **Plugins → Climograph Layout → Climograph Layout** from the main QGIS window.
-2. On **Data**, search for a city or enter coordinates. Choose TerraClimate or ERA5, choose the end year, and click **Fetch monthly data**. You can also enter all 12 values yourself or click **Load Lilongwe example** to try it offline.
+[Download qgis_climograph-0.1.1.zip](https://github.com/Heed725/Climographs---Repo/raw/main/downloads/qgis_climograph-0.1.1.zip). In QGIS go to **Plugins → Manage and Install Plugins → Install from ZIP**, choose that file, and enable **Climograph Layout**. The plugin uses the Python already included with QGIS and does not require pip packages. Tested with QGIS 3.40.6.
+
+1. Click the **Climograph Layout** toolbar icon or open **Plugins → Climograph Layout → Climograph Layout**.
+2. On **Data**, search for a city or enter coordinates. Choose TerraClimate or ERA5 and set **Start year** and **End year**, then click **Fetch monthly data**. Set both to the same year (e.g. 2025) to plot that year’s twelve monthly values. For a range, the chart averages each calendar month across the selected years. You can also enter all 12 values yourself or click **Load Lilongwe example** to try it offline.
 3. On **Style**, set the font and the colours for the temperature fill and line, precipitation bars, grid, background, and text.
 4. On **Layout**, choose an existing layout and page or create a new layout. Set a chart width and click **Add to Print Layout**.
 5. In Print Layout, move the selected chart as a group. To edit any element, select the group, choose **Items → Ungroup**, then select its named item in the Items panel. Under **Item Properties**, change a bar's fill, a curve's stroke, or a label's text and font. To change monthly values and update the plotted scales, edit the table in the plugin and insert a new chart.
@@ -19,6 +21,10 @@ Make a textbook-style climograph for a city or a set of coordinates. The filled 
 ![Lilongwe climograph exported directly from QGIS Print Layout](examples/qgis-layout-lilongwe.webp)
 
 The chart is saved as native layout polygons, polylines, and labels in the QGIS project. It can be reopened, edited, and exported with the layout.
+
+Plugin year ranges are **1950–2025** for TerraClimate and **1940–2025** for ERA5. The offline Lilongwe example uses 1991–2025.
+
+**Plugin 0.1.1** adds a selectable start and end year, single-year climographs, and a toolbar icon.
 
 **Plugin 0.1.0** adds editable Print Layout climographs, TerraClimate and ERA5 downloads, and manual monthly values.
 

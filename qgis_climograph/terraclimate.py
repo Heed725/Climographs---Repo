@@ -1,4 +1,4 @@
-"""Read point averages starting in 1991 from the TerraClimate v1.1 archive."""
+"""Read monthly point averages from the TerraClimate v1.1 archive."""
 
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, timedelta
@@ -56,8 +56,8 @@ def _packing(dataset_url, variable):
     )
 
 
-def _point_series(variable, row, column, end_year):
-    first = (START_YEAR - ARCHIVE_START_YEAR) * 12
+def _point_series(variable, row, column, start_year, end_year):
+    first = (start_year - ARCHIVE_START_YEAR) * 12
     last = (end_year - ARCHIVE_START_YEAR + 1) * 12 - 1
     query = quote(f"{variable}[{first}:1:{last}][{row}][{column}]")
     dataset_url = f"{ARCHIVE}/agg_terraclimate_{variable}_1950_CurrentYear_GLOBE.nc"
@@ -69,7 +69,7 @@ def _point_series(variable, row, column, end_year):
     time = re.search(rf"^{variable}\.time\[\d+\]\s*\n([^\n]+)", data, re.MULTILINE)
     expected_dates = [
         date(year, month, 1)
-        for year in range(START_YEAR, end_year + 1)
+        for year in range(start_year, end_year + 1)
         for month in range(1, 13)
     ]
     dates = (
@@ -93,8 +93,12 @@ def _point_series(variable, row, column, end_year):
     return [value * scale + offset for value in raw]
 
 
-def terraclimate_normals(latitude, longitude, end_year):
+def terraclimate_normals(latitude, longitude, end_year, *, start_year=START_YEAR):
     """Return 12 mean temperatures in °C and 12 precipitation totals in mm."""
+    if not ARCHIVE_START_YEAR <= start_year <= end_year:
+        raise ValueError(
+            "TerraClimate requires an ordered year range starting in 1950 or later."
+        )
     row = round((NORTH_CELL - latitude) * CELLS_PER_DEGREE)
     column = round((longitude - WEST_CELL) * CELLS_PER_DEGREE) % LONGITUDE_CELLS
     if not 0 <= row < LATITUDE_CELLS:
@@ -103,7 +107,7 @@ def terraclimate_normals(latitude, longitude, end_year):
         )
 
     def series(variable):
-        return _point_series(variable, row, column, end_year)
+        return _point_series(variable, row, column, start_year, end_year)
 
     with ThreadPoolExecutor(max_workers=3) as executor:
         low, high, precipitation = executor.map(series, ("tmin", "tmax", "ppt"))

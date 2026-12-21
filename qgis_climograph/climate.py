@@ -26,6 +26,7 @@ ARCHIVE_URL = "https://archive-api.open-meteo.com/v1/archive"
 START = date(1991, 1, 1)
 STANDARD_END_YEAR = 2020
 EXTENDED_END_YEAR = 2025
+ERA5_START_YEAR = 1940
 
 
 def fetch_json(endpoint, **parameters):
@@ -65,7 +66,7 @@ def location_label(location):
     return f"{name} ({location['latitude']:.3f}, {location['longitude']:.3f})"
 
 
-def monthly_normals(daily, end_date):
+def monthly_normals(daily, end_date, start_date=START):
     temperatures = [[] for _ in range(12)]
     precipitation = [[] for _ in range(12)]
     days = daily["time"]
@@ -75,14 +76,15 @@ def monthly_normals(daily, end_date):
         len(days)
         == len(temperature_daily)
         == len(precipitation_daily)
-        == (end_date - START).days + 1
+        == (end_date - start_date).days + 1
     ):
         raise ValueError(
-            f"The archive returned incomplete data for {START.year}–{end_date.year}."
+            f"The archive returned incomplete data for "
+            f"{start_date.year}–{end_date.year}."
         )
 
     position = 0
-    for year in range(START.year, end_date.year + 1):
+    for year in range(start_date.year, end_date.year + 1):
         for month in range(1, 13):
             number_of_days = calendar.monthrange(year, month)[1]
             end = position + number_of_days
@@ -110,18 +112,29 @@ def monthly_normals(daily, end_date):
     ]
 
 
-def era5_normals(latitude, longitude, end_year):
-    end_date = date(end_year, 12, 31)
-    archive = fetch_json(
-        ARCHIVE_URL,
-        latitude=latitude,
-        longitude=longitude,
-        start_date=START.isoformat(),
-        end_date=end_date.isoformat(),
-        daily="temperature_2m_mean,precipitation_sum",
-        models="era5",
-        timezone="auto",
-        temperature_unit="celsius",
-        precipitation_unit="mm",
-    )
-    return monthly_normals(archive["daily"], end_date)
+def era5_normals(latitude, longitude, end_year, *, start_year=START.year):
+    if not ERA5_START_YEAR <= start_year <= end_year:
+        raise ValueError(
+            "ERA5 requires an ordered year range starting in 1940 or later."
+        )
+
+    start_date, end_date = date(start_year, 1, 1), date(end_year, 12, 31)
+    daily = {"time": [], "temperature_2m_mean": [], "precipitation_sum": []}
+    # Keep individual archive requests to at most 35 complete years.
+    for first in range(start_year, end_year + 1, 35):
+        last = min(end_year, first + 34)
+        archive = fetch_json(
+            ARCHIVE_URL,
+            latitude=latitude,
+            longitude=longitude,
+            start_date=date(first, 1, 1).isoformat(),
+            end_date=date(last, 12, 31).isoformat(),
+            daily="temperature_2m_mean,precipitation_sum",
+            models="era5",
+            timezone="auto",
+            temperature_unit="celsius",
+            precipitation_unit="mm",
+        )
+        for key in daily:
+            daily[key].extend(archive["daily"][key])
+    return monthly_normals(daily, end_date, start_date)

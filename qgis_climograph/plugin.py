@@ -5,7 +5,7 @@ import json
 from pathlib import Path
 
 from qgis.PyQt.QtCore import Qt
-from qgis.PyQt.QtGui import QColor
+from qgis.PyQt.QtGui import QColor, QIcon
 
 try:
     from qgis.PyQt.QtGui import QAction
@@ -33,11 +33,15 @@ from qgis.core import QgsApplication, QgsPrintLayout, QgsProject, QgsTask
 from qgis.gui import QgsColorButton
 
 from .climate import (
+    ERA5_START_YEAR,
+    EXTENDED_END_YEAR,
+    START,
     era5_normals,
     location_label,
     search_locations,
     terraclimate_normals,
 )
+from .terraclimate import ARCHIVE_START_YEAR
 from .layout_chart import add_climograph
 
 COLORS = {
@@ -49,9 +53,18 @@ COLORS = {
     "text": ("Text and axes", "#242420"),
 }
 SOURCES = {
-    "TerraClimate v1.1": (terraclimate_normals, "TerraClimate v1.1 · Climatology Lab"),
-    "ERA5 via Open-Meteo": (era5_normals, "ERA5 reanalysis · Open-Meteo"),
+    "TerraClimate v1.1": (
+        terraclimate_normals,
+        "TerraClimate v1.1 · Climatology Lab",
+        ARCHIVE_START_YEAR,
+    ),
+    "ERA5 via Open-Meteo": (
+        era5_normals,
+        "ERA5 reanalysis · Open-Meteo",
+        ERA5_START_YEAR,
+    ),
 }
+ICON = Path(__file__).with_name("icon.png")
 ALIGN = getattr(Qt, "AlignmentFlag", Qt)
 
 
@@ -62,15 +75,19 @@ class ClimographPlugin:
         self.dialog = None
 
     def initGui(self):
-        self.action = QAction("Climograph Layout", self.iface.mainWindow())
+        self.action = QAction(
+            QIcon(str(ICON)), "Climograph Layout", self.iface.mainWindow()
+        )
         self.action.triggered.connect(self.open_dialog)
         self.iface.addPluginToMenu("&Climograph Layout", self.action)
+        self.iface.addToolBarIcon(self.action)
 
     def unload(self):
         if self.dialog is not None:
             self.dialog.close()
         if self.action is not None:
             self.iface.removePluginMenu("&Climograph Layout", self.action)
+            self.iface.removeToolBarIcon(self.action)
             self.action.deleteLater()
 
     def open_dialog(self):
@@ -88,10 +105,11 @@ class ClimographDialog(QDialog):
         self.iface = iface
         self.task = None
         self.attribution = "Manually entered data"
-        self.period_label = "Monthly climate data"
+        self.loaded_selection = None
         self.edited = False
         self.loaded_coordinates = None
         self.setWindowTitle("Climograph Layout")
+        self.setWindowIcon(QIcon(str(ICON)))
         self.resize(560, 600)
         self.tabs = QTabWidget()
         self._data_tab()
@@ -150,12 +168,15 @@ class ClimographDialog(QDialog):
 
         self.source = QComboBox()
         self.source.addItems(SOURCES.keys())
-        self.end_year = QComboBox()
-        self.end_year.addItems(["2020", "2025"])
-        self.end_year.setCurrentText("2025")
+        self.start_year = QSpinBox()
+        self.end_year = QSpinBox()
+        self.update_year_limits()
+        self.start_year.setValue(START.year)
+        self.end_year.setValue(EXTENDED_END_YEAR)
         form.addRow("Data source", self.source)
-        form.addRow("End year (starts in 1991)", self.end_year)
-
+        form.addRow("Start year", self.start_year)
+        form.addRow("End year", self.end_year)
+        self.source.currentTextChanged.connect(self.update_year_limits)
         self.fetch_button = QPushButton("Fetch monthly data")
         self.fetch_button.clicked.connect(self.fetch_data)
         self.sample_button = QPushButton("Load Lilongwe example")
@@ -313,28 +334,41 @@ class ClimographDialog(QDialog):
             self.table.clearContents()
             self.loaded_coordinates = None
             self.attribution = "Manually entered data"
-            self.period_label = "Monthly climate data"
+            self.loaded_selection = None
             self.edited = False
             self.status.setText(
                 "Location changed. Fetch data again or enter monthly values."
             )
 
+    def update_year_limits(self):
+        earliest = SOURCES[self.source.currentText()][2]
+        for field in (self.start_year, self.end_year):
+            field.setRange(earliest, EXTENDED_END_YEAR)
+
+    def selected_period(self):
+        first, last = self.start_year.value(), self.end_year.value()
+        if first > last:
+            raise ValueError("Start year must be earlier than or equal to end year.")
+        return first, last
+
     def fetch_data(self):
-        source, attribution = SOURCES[self.source.currentText()]
+        try:
+            start_year, end_year = self.selected_period()
+        except ValueError as error:
+            self.status.setText(str(error))
+            return
+        source_name = self.source.currentText()
+        source, attribution, _ = SOURCES[source_name]
         latitude, longitude = self.latitude.value(), self.longitude.value()
-        end_year = int(self.end_year.currentText())
-        period = (
-            f"Monthly climate normals, 1991–{end_year}"
-            if end_year == 2020
-            else f"Monthly climate averages, 1991–{end_year}"
-        )
         if not self.title.text().strip():
             self.title.setText(f"{latitude:.4f}°, {longitude:.4f}°")
         detail = f"{attribution} · {latitude:.4f}°, {longitude:.4f}°"
         self._start_task(
             "Downloading monthly climate data",
-            lambda: source(latitude, longitude, end_year),
-            lambda values: self.populate_table(*values, period, detail),
+            lambda: source(latitude, longitude, end_year, start_year=start_year),
+            lambda values: self.populate_table(
+                *values, (source_name, start_year, end_year), detail
+            ),
         )
 
     def load_sample(self):
@@ -345,16 +379,17 @@ class ClimographDialog(QDialog):
         self.latitude.setValue(sample["latitude"])
         self.longitude.setValue(sample["longitude"])
         self.source.setCurrentText("TerraClimate v1.1")
-        self.end_year.setCurrentText("2025")
+        self.start_year.setValue(START.year)
+        self.end_year.setValue(EXTENDED_END_YEAR)
         self.populate_table(
             sample["temperature"],
             sample["precipitation"],
-            "Monthly climate averages, 1991–2025",
+            ("TerraClimate v1.1", START.year, EXTENDED_END_YEAR),
             "TerraClimate v1.1 · Climatology Lab",
         )
 
-    def populate_table(self, temperatures, precipitation, period, attribution):
-        self.period_label = period
+    def populate_table(self, temperatures, precipitation, selection, attribution):
+        self.loaded_selection = selection
         self.attribution = attribution
         self.edited = False
         self.loaded_coordinates = (self.latitude.value(), self.longitude.value())
@@ -388,6 +423,23 @@ class ClimographDialog(QDialog):
         return values
 
     def insert_chart(self):
+        try:
+            start_year, end_year = self.selected_period()
+        except ValueError as error:
+            self.status.setText(str(error))
+            return
+        selection = (self.source.currentText(), start_year, end_year)
+        if self.loaded_selection is not None and self.loaded_selection != selection:
+            self.status.setText(
+                "The source or years changed. Fetch the monthly data again."
+            )
+            return
+        if start_year == end_year:
+            period = f"Monthly climate data, {start_year}"
+        elif (start_year, end_year) == (1991, 2020):
+            period = "Monthly climate normals, 1991–2020"
+        else:
+            period = f"Monthly climate averages, {start_year}–{end_year}"
         manager = QgsProject.instance().layoutManager()
         selected = self.layouts.currentData()
         layout = manager.layoutByName(selected) if selected else None
@@ -411,7 +463,7 @@ class ClimographDialog(QDialog):
                 self.page.value() - 1,
                 self.width.value(),
                 self.title.text(),
-                self.period_label,
+                period,
                 attribution,
                 self._monthly_values(0),
                 self._monthly_values(1),
