@@ -64,7 +64,7 @@ SOURCES = {
         ERA5_START_YEAR,
     ),
 }
-ICON = Path(__file__).with_name("icon.png")
+ICON = Path(__file__).with_name("icon.svg")
 ALIGN = getattr(Qt, "AlignmentFlag", Qt)
 
 

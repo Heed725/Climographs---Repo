@@ -1,0 +1,37 @@
+name: Publish Climograph Layout 0.1.3
+on:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/qgis-release-0.1.3.yml
+
+permissions:
+  contents: write
+
+concurrency: qgis-release-v0-1-3
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      PLUGIN_COMMIT: ${{ github.sha }}
+      PLUGIN_ASSET: qgis_climograph-0.1.3.zip
+    steps:
+      - name: Validate the packaged plugin
+        run: |
+          set -euo pipefail
+          gh api "repos/$GH_REPO/contents/downloads/$PLUGIN_ASSET?ref=$PLUGIN_COMMIT" --jq .content |
+            base64 --decode > "$PLUGIN_ASSET"
+          echo "a3aaf18674cf5a4bab8c08cfdfb26060f34a74a85aff33ba9df24e6feac47026  $PLUGIN_ASSET" | sha256sum --check
+          unzip -tq "$PLUGIN_ASSET"
+      - name: Publish release and plugin ZIP
+        run: |
+          set -euo pipefail
+          cat > release-notes.md <<'NOTES'
+          Climograph Layout 0.1.3 redraws the gold curve and black bars from the supplied climograph as a square vector icon.
+
+          In QGIS, open **Plugins → Manage and Install Plugins → Install from ZIP** and select the plugin ZIP listed under Assets.
+          NOTES
+          gh release create v0.1.3 "$PLUGIN_ASSET" --target "$PLUGIN_COMMIT" \
+            --title "Climograph Layout 0.1.3" --notes-file release-notes.md

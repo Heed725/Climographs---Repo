@@ -8,9 +8,9 @@ Make a textbook-style climograph for a city or a set of coordinates. The filled 
 
 ## QGIS Print Layout plugin
 
-![Climograph Layout icon](qgis_climograph/icon.png)
+![Climograph Layout icon](qgis_climograph/icon.svg)
 
-[Download qgis_climograph-0.1.2.zip](https://github.com/Heed725/Climographs---Repo/releases/download/v0.1.2/qgis_climograph-0.1.2.zip). In QGIS go to **Plugins → Manage and Install Plugins → Install from ZIP**, choose that file, and enable **Climograph Layout**. The plugin uses the Python already included with QGIS and does not require pip packages. Tested with QGIS 3.40.6.
+[Download qgis_climograph-0.1.3.zip](https://github.com/Heed725/Climographs---Repo/releases/download/v0.1.3/qgis_climograph-0.1.3.zip). In QGIS go to **Plugins → Manage and Install Plugins → Install from ZIP**, choose that file, and enable **Climograph Layout**. The plugin uses the Python already included with QGIS and does not require pip packages. Tested with QGIS 3.40.6.
 
 1. Click the **Climograph Layout** toolbar icon or open **Plugins → Climograph Layout → Climograph Layout**.
 2. On **Data**, search for a city or enter coordinates. Choose TerraClimate or ERA5 and set **Start year** and **End year**, then click **Fetch monthly data**. Set both to the same year (e.g. 2025) to plot that year’s twelve monthly values. For a range, the chart averages each calendar month across the selected years. You can also enter all 12 values yourself or click **Load Lilongwe example** to try it offline.
@@ -23,6 +23,8 @@ Make a textbook-style climograph for a city or a set of coordinates. The filled 
 The chart is saved as native layout polygons, polylines, and labels in the QGIS project. It can be reopened, edited, and exported with the layout.
 
 Plugin year ranges are **1950–2025** for TerraClimate and **1940–2025** for ERA5. The offline Lilongwe example uses 1991–2025.
+
+**Plugin 0.1.3** redraws the gold climograph as a square vector icon for QGIS.
 
 **Plugin 0.1.2** uses the supplied climograph image for the QGIS toolbar and Plugin Manager icon.
 

@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+  <title>Climograph Layout</title>
+  <rect x="1" y="1" width="62" height="62" rx="9" fill="#fffaf0"/>
+  <path d="M6 16 C11 16 12 14 17 15 S25 18 31 18 S41 19 47 18 S54 17 58 18 V55 H6 Z"
+        fill="#e9ad42"/>
+  <path d="M6 31H58 M6 42H58" fill="none" stroke="#b77b2f" stroke-width="0.9" opacity="0.58"/>
+  <path d="M7 46h3.25v9H7z M11.25 47h3.25v8h-3.25z M15.5 36h3.25v19h-3.25z
+           M19.75 29h3.25v26h-3.25z M24 37h3.25v18H24z M28.25 44h3.25v11h-3.25z
+           M32.5 47h3.25v8H32.5z M36.75 41h3.25v14h-3.25z M41 38h3.25v17H41z
+           M45.25 34h3.25v21h-3.25z M49.5 33h3.25v22H49.5z M53.75 40H57v15h-3.25z"
+        fill="#282118"/>
+  <path d="M6 16 C11 16 12 14 17 15 S25 18 31 18 S41 19 47 18 S54 17 58 18 M6 55H58"
+        fill="none" stroke="#282118" stroke-width="1.85" stroke-linecap="round"
+        stroke-linejoin="round"/>
+  <rect x="1.75" y="1.75" width="60.5" height="60.5" rx="8.25"
+        fill="none" stroke="#282118" stroke-width="1.5"/>
+</svg>
