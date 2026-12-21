@@ -6,6 +6,22 @@ Make a textbook-style climograph for a city or a set of coordinates. The filled 
 
 *The original Tanzania comparison uses TerraClimate city-point normals published by GINC Cities. The live TerraClimate v1.1 option can return different values.*
 
+## QGIS Print Layout plugin
+
+[Download qgis_climograph-0.1.0.zip](https://github.com/Heed725/Climographs---Repo/raw/main/downloads/qgis_climograph-0.1.0.zip). In QGIS go to **Plugins → Manage and Install Plugins → Install from ZIP**, choose that file, and enable **Climograph Layout**. The plugin uses the Python already included with QGIS and does not require pip packages. Tested with QGIS 3.40.6.
+
+1. Open **Plugins → Climograph Layout → Climograph Layout** from the main QGIS window.
+2. On **Data**, search for a city or enter coordinates. Choose TerraClimate or ERA5, choose the end year, and click **Fetch monthly data**. You can also enter all 12 values yourself or click **Load Lilongwe example** to try it offline.
+3. On **Style**, set the font and the colours for the temperature fill and line, precipitation bars, grid, background, and text.
+4. On **Layout**, choose an existing layout and page or create a new layout. Set a chart width and click **Add to Print Layout**.
+5. In Print Layout, move the selected chart as a group. To edit any element, select the group, choose **Items → Ungroup**, then select its named item in the Items panel. Under **Item Properties**, change a bar's fill, a curve's stroke, or a label's text and font. To change monthly values and update the plotted scales, edit the table in the plugin and insert a new chart.
+
+![Lilongwe climograph exported directly from QGIS Print Layout](examples/qgis-layout-lilongwe.webp)
+
+The chart is saved as native layout polygons, polylines, and labels in the QGIS project. It can be reopened, edited, and exported with the layout.
+
+**Plugin 0.1.0** adds editable Print Layout climographs, TerraClimate and ERA5 downloads, and manual monthly values.
+
 ## Run on Windows
 
 1. Install [Python 3.10 or newer](https://www.python.org/downloads/windows/). Enable the Python launcher or **Add Python to PATH** during installation.

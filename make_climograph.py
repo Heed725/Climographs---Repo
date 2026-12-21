@@ -1,18 +1,15 @@
 """Download climate data through 2020 or 2025 and draw a climograph for a location."""
 
 import calendar
-from datetime import date, timedelta
-import json
 import math
 from pathlib import Path
 import re
-from statistics import fmean
 import unicodedata
-from urllib.error import HTTPError, URLError
-from urllib.parse import urlencode
-from urllib.request import urlopen
 
-from terraclimate import terraclimate_normals
+from qgis_climograph.climate import (
+    EXTENDED_END_YEAR, STANDARD_END_YEAR, START, era5_normals, location_label,
+    search_locations, terraclimate_normals,
+)
 
 import matplotlib
 matplotlib.use("Agg")
@@ -22,11 +19,6 @@ from matplotlib.ticker import MaxNLocator
 import numpy as np
 from scipy.interpolate import PchipInterpolator
 
-GEOCODING_URL = "https://geocoding-api.open-meteo.com/v1/search"
-ARCHIVE_URL = "https://archive-api.open-meteo.com/v1/archive"
-START = date(1991, 1, 1)
-STANDARD_END_YEAR = 2020
-EXTENDED_END_YEAR = 2025
 PAPER = "#f8f4eb"
 INK = "#242420"
 MUTED = "#55544b"
@@ -37,18 +29,6 @@ SOURCE_LABELS = {
     "terraclimate": "TerraClimate v1.1 · Climatology Lab",
     "era5": "ERA5 reanalysis via Open-Meteo",
 }
-
-
-def fetch_json(endpoint, **parameters):
-    try:
-        with urlopen(f"{endpoint}?{urlencode(parameters)}", timeout=75) as response:
-            return json.load(response)
-    except HTTPError as error:
-        if error.code == 429:
-            raise RuntimeError("Open-Meteo rate limit reached. Try again later.") from error
-        raise RuntimeError(f"Open-Meteo returned HTTP {error.code}. Try again shortly.") from error
-    except (URLError, TimeoutError) as error:
-        raise RuntimeError(f"Could not connect to Open-Meteo. Check your internet connection ({error}).") from error
 
 
 def choose_location(query):
@@ -63,60 +43,18 @@ def choose_location(query):
         name = input("Name for your chart: ").strip() or "Custom location"
         return name, "", latitude, longitude
 
-    matches = fetch_json(GEOCODING_URL, name=query, count=8, language="en").get("results", [])
+    matches = search_locations(query)
     if not matches:
         raise ValueError("No match. Try another spelling or enter coords to use latitude and longitude.")
     print("\nChoose the location:")
     for number, location in enumerate(matches, 1):
-        parts = dict.fromkeys(location.get(key) for key in ("name", "admin1", "country"))
-        label = ", ".join(part for part in parts if part)
-        print(f"  {number}. {label}  ({location['latitude']:.3f}, {location['longitude']:.3f})")
+        print(f"  {number}. {location_label(location)}")
     while True:
         answer = input("Number [1], or Enter for first match: ").strip() or "1"
         if answer.isdecimal() and len(answer) <= 2 and 1 <= int(answer) <= len(matches):
             location = matches[int(answer) - 1]
             return location["name"], location.get("country", ""), location["latitude"], location["longitude"]
         print("Choose a number from the list.")
-
-
-def monthly_normals(daily, end_date):
-    temperatures = [[] for _ in range(12)]
-    precipitation = [[] for _ in range(12)]
-    days = daily["time"]
-    temperature_daily = daily["temperature_2m_mean"]
-    precipitation_daily = daily["precipitation_sum"]
-    if not (len(days) == len(temperature_daily) == len(precipitation_daily) == (end_date - START).days + 1):
-        raise ValueError(f"The archive returned incomplete data for {START.year}–{end_date.year}.")
-
-    position = 0
-    for year in range(START.year, end_date.year + 1):
-        for month in range(1, 13):
-            number_of_days = calendar.monthrange(year, month)[1]
-            end = position + number_of_days
-            expected_dates = [(date(year, month, 1) + timedelta(days=i)).isoformat()
-                              for i in range(number_of_days)]
-            monthly_t = temperature_daily[position:end]
-            monthly_p = precipitation_daily[position:end]
-            if (days[position:end] != expected_dates
-                or any(v is None or not math.isfinite(v) for v in monthly_t)
-                or any(v is None or not math.isfinite(v) or v < 0 for v in monthly_p)):
-                raise ValueError(f"The archive returned missing or invalid values for {year}-{month:02d}.")
-            temperatures[month - 1].append(fmean(monthly_t))
-            precipitation[month - 1].append(math.fsum(monthly_p))
-            position = end
-
-    return [fmean(values) for values in temperatures], [fmean(values) for values in precipitation]
-
-
-def era5_normals(latitude, longitude, end_year):
-    end_date = date(end_year, 12, 31)
-    archive = fetch_json(
-        ARCHIVE_URL, latitude=latitude, longitude=longitude,
-        start_date=START.isoformat(), end_date=end_date.isoformat(),
-        daily="temperature_2m_mean,precipitation_sum", models="era5",
-        timezone="auto", temperature_unit="celsius", precipitation_unit="mm",
-    )
-    return monthly_normals(archive["daily"], end_date)
 
 
 def choose_dataset():
