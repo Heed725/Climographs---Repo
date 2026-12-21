@@ -1,0 +1,39 @@
+name: Publish Climograph Layout 0.1.1
+on:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/qgis-release-0.1.1.yml
+
+permissions:
+  contents: write
+
+concurrency: qgis-release-v0-1-1
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      PLUGIN_COMMIT: 207d80b167d2e0dacc01e5427f822cddd6f4aaf0
+      PLUGIN_ASSET: qgis_climograph-0.1.1.zip
+    steps:
+      - name: Download and validate the packaged plugin
+        run: |
+          set -euo pipefail
+          gh api "repos/$GH_REPO/contents/downloads/$PLUGIN_ASSET?ref=$PLUGIN_COMMIT" --jq .content |
+            base64 --decode > "$PLUGIN_ASSET"
+          echo "2174c6d0325bedf03336fb029cdd2fd3f3fe47cf1226077d2bdd56f7a7bbe7d6  $PLUGIN_ASSET" | sha256sum --check
+          unzip -tq "$PLUGIN_ASSET"
+      - name: Publish release and plugin ZIP
+        run: |
+          set -euo pipefail
+          cat > release-notes.md <<'NOTES'
+          Climograph Layout 0.1.1 adds selectable start and end years, single-year charts, and a QGIS toolbar icon.
+
+          Install the plugin ZIP from **Plugins → Manage and Install Plugins → Install from ZIP** in QGIS.
+
+          Tested in QGIS 3.40.6 with live ERA5 data. TerraClimate year calculations were verified with sample data.
+          NOTES
+          gh release create v0.1.1 "$PLUGIN_ASSET" --target "$PLUGIN_COMMIT" \
+            --title "Climograph Layout 0.1.1" --notes-file release-notes.md
