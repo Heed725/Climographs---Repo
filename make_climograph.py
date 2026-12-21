@@ -1,4 +1,4 @@
-"""Download 1991–2020 climate data and draw a climograph for a location."""
+"""Download climate data through 2020 or 2025 and draw a climograph for a location."""
 
 import calendar
 from datetime import date, timedelta
@@ -25,7 +25,8 @@ from scipy.interpolate import PchipInterpolator
 GEOCODING_URL = "https://geocoding-api.open-meteo.com/v1/search"
 ARCHIVE_URL = "https://archive-api.open-meteo.com/v1/archive"
 START = date(1991, 1, 1)
-END = date(2020, 12, 31)
+STANDARD_END_YEAR = 2020
+EXTENDED_END_YEAR = 2025
 PAPER = "#f8f4eb"
 INK = "#242420"
 MUTED = "#55544b"
@@ -78,17 +79,17 @@ def choose_location(query):
         print("Choose a number from the list.")
 
 
-def monthly_normals(daily):
+def monthly_normals(daily, end_date):
     temperatures = [[] for _ in range(12)]
     precipitation = [[] for _ in range(12)]
     days = daily["time"]
     temperature_daily = daily["temperature_2m_mean"]
     precipitation_daily = daily["precipitation_sum"]
-    if not (len(days) == len(temperature_daily) == len(precipitation_daily) == (END - START).days + 1):
-        raise ValueError("The archive returned incomplete data for 1991–2020.")
+    if not (len(days) == len(temperature_daily) == len(precipitation_daily) == (end_date - START).days + 1):
+        raise ValueError(f"The archive returned incomplete data for {START.year}–{end_date.year}.")
 
     position = 0
-    for year in range(START.year, END.year + 1):
+    for year in range(START.year, end_date.year + 1):
         for month in range(1, 13):
             number_of_days = calendar.monthrange(year, month)[1]
             end = position + number_of_days
@@ -107,14 +108,15 @@ def monthly_normals(daily):
     return [fmean(values) for values in temperatures], [fmean(values) for values in precipitation]
 
 
-def era5_normals(latitude, longitude):
+def era5_normals(latitude, longitude, end_year):
+    end_date = date(end_year, 12, 31)
     archive = fetch_json(
         ARCHIVE_URL, latitude=latitude, longitude=longitude,
-        start_date=START.isoformat(), end_date=END.isoformat(),
+        start_date=START.isoformat(), end_date=end_date.isoformat(),
         daily="temperature_2m_mean,precipitation_sum", models="era5",
         timezone="auto", temperature_unit="celsius", precipitation_unit="mm",
     )
-    return monthly_normals(archive["daily"])
+    return monthly_normals(archive["daily"], end_date)
 
 
 def choose_dataset():
@@ -127,7 +129,17 @@ def choose_dataset():
         print("Choose 1 or 2.")
 
 
-def draw_chart(name, country, latitude, longitude, temperatures, precipitation, output, dataset):
+def choose_end_year():
+    while True:
+        choice = input("End year [2020 standard, 2025 extended, Enter for 2020]: ").strip()
+        if choice in ("", str(STANDARD_END_YEAR)):
+            return STANDARD_END_YEAR
+        if choice == str(EXTENDED_END_YEAR):
+            return EXTENDED_END_YEAR
+        print("Enter 2020 or 2025.")
+
+
+def draw_chart(name, country, latitude, longitude, temperatures, precipitation, output, dataset, end_year):
     installed = {font.name for font in fontManager.ttflist}
     display = "Playfair Display" if "Playfair Display" in installed else "DejaVu Serif"
     sans = "DM Sans" if "DM Sans" in installed else "DejaVu Sans"
@@ -178,7 +190,8 @@ def draw_chart(name, country, latitude, longitude, temperatures, precipitation, 
     if title_width > 0.85:
         title.set_fontsize(37 * 0.85 / title_width)
     title_suffix = f"{country}  ·  " if country else ""
-    fig.text(0.076, 0.811, f"{title_suffix}Monthly climate normals, 1991–2020",
+    period_label = "Monthly climate normals" if end_year == STANDARD_END_YEAR else "Monthly climate averages"
+    fig.text(0.076, 0.811, f"{title_suffix}{period_label}, {START.year}–{end_year}",
              size=13, color=MUTED, va="center")
 
     fig.add_artist(plt.Rectangle((0.128, 0.174), 0.744, 0.036, color="#e8e3d9",
@@ -202,12 +215,12 @@ def draw_chart(name, country, latitude, longitude, temperatures, precipitation, 
     fig.text(0.075, 0.057, note, size=8.8, color=MUTED, va="center")
 
     fig.savefig(output.with_suffix(".png"), dpi=300)
-    fig.savefig(output.with_suffix(".pdf"), metadata={"Title": f"{name} Climograph"})
+    fig.savefig(output.with_suffix(".pdf"), metadata={"Title": f"{name} Climograph ({START.year}–{end_year})"})
     plt.close(fig)
 
 
 def main():
-    print("\nCITY CLIMOGRAPH MAKER  |  1991–2020")
+    print("\nCITY CLIMOGRAPH MAKER")
     print("Enter a city (e.g. Arusha, TZ or Paris, France), coords for a point, or Q to quit.")
     output_folder = Path(__file__).resolve().parent / "Climographs"
 
@@ -221,14 +234,16 @@ def main():
         try:
             name, country, latitude, longitude = choose_location(query)
             dataset, get_normals = choose_dataset()
-            print(f"Retrieving {SOURCE_LABELS[dataset]} for {name}. Please wait...", flush=True)
-            temperatures, precipitation = get_normals(latitude, longitude)
+            end_year = choose_end_year()
+            print(f"Retrieving {SOURCE_LABELS[dataset]} for {name}, {START.year}–{end_year}...", flush=True)
+            temperatures, precipitation = get_normals(latitude, longitude, end_year)
             output_folder.mkdir(parents=True, exist_ok=True)
             ascii_name = unicodedata.normalize("NFKD", f"{name} {country}").encode("ascii", "ignore").decode()
             label = re.sub(r"[^a-zA-Z0-9]+", "_", ascii_name).strip("_")[:55] or "Location"
             point = f"{latitude:+.3f}_{longitude:+.3f}".replace(".", "p")
-            output = output_folder / f"Climograph_{label}_{point}_{dataset}"
-            draw_chart(name, country, latitude, longitude, temperatures, precipitation, output, dataset)
+            suffix = "" if end_year == STANDARD_END_YEAR else f"_{START.year}-{end_year}"
+            output = output_folder / f"Climograph_{label}_{point}_{dataset}{suffix}"
+            draw_chart(name, country, latitude, longitude, temperatures, precipitation, output, dataset, end_year)
             print(f"Saved PDF and PNG in {output_folder}\n{output.name}")
         except (OSError, KeyError, RuntimeError, ValueError) as error:
             print(f"Could not make this chart: {error}")

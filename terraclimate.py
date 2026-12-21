@@ -1,4 +1,4 @@
-"""Read 1991–2020 point normals from the TerraClimate v1.1 archive."""
+"""Read point averages starting in 1991 from the TerraClimate v1.1 archive."""
 
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, timedelta
@@ -11,7 +11,6 @@ from urllib.request import urlopen
 
 ARCHIVE = "https://tds-proxy.nkn.uidaho.edu/thredds/dodsC"
 START_YEAR = 1991
-END_YEAR = 2020
 ARCHIVE_START_YEAR = 1950
 EPOCH = date(1900, 1, 1)
 # The v1.1 grid is ordered north to south and west to east, at 1/30 degree.
@@ -43,9 +42,9 @@ def _packing(dataset_url, variable):
     return float(fields["scale_factor"]), float(fields["add_offset"]), int(fields["_FillValue"])
 
 
-def _point_series(variable, row, column):
+def _point_series(variable, row, column, end_year):
     first = (START_YEAR - ARCHIVE_START_YEAR) * 12
-    last = (END_YEAR - ARCHIVE_START_YEAR + 1) * 12 - 1
+    last = (end_year - ARCHIVE_START_YEAR + 1) * 12 - 1
     query = quote(f"{variable}[{first}:1:{last}][{row}][{column}]")
     dataset_url = f"{ARCHIVE}/agg_terraclimate_{variable}_1950_CurrentYear_GLOBE.nc"
     scale, offset, missing = _packing(dataset_url, variable)
@@ -56,7 +55,7 @@ def _point_series(variable, row, column):
     time = re.search(rf"^{variable}\.time\[\d+\]\s*\n([^\n]+)", data, re.MULTILINE)
     expected_dates = [
         date(year, month, 1)
-        for year in range(START_YEAR, END_YEAR + 1)
+        for year in range(START_YEAR, end_year + 1)
         for month in range(1, 13)
     ]
     dates = [EPOCH + timedelta(days=float(day)) for day in time[1].split(",")] if time else []
@@ -72,7 +71,7 @@ def _point_series(variable, row, column):
     return [value * scale + offset for value in raw]
 
 
-def terraclimate_normals(latitude, longitude):
+def terraclimate_normals(latitude, longitude, end_year):
     """Return 12 mean temperatures in °C and 12 precipitation totals in mm."""
     row = round((NORTH_CELL - latitude) * CELLS_PER_DEGREE)
     column = round((longitude - WEST_CELL) * CELLS_PER_DEGREE) % LONGITUDE_CELLS
@@ -80,7 +79,7 @@ def terraclimate_normals(latitude, longitude):
         raise ValueError("The selected latitude is outside the TerraClimate grid. Select ERA5.")
 
     def series(variable):
-        return _point_series(variable, row, column)
+        return _point_series(variable, row, column, end_year)
 
     with ThreadPoolExecutor(max_workers=3) as executor:
         low, high, precipitation = executor.map(series, ("tmin", "tmax", "ppt"))
